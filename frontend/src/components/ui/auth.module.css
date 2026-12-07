@@ -1,0 +1,13 @@
+.wrap {
+  min-height: 100dvh; display: grid; place-content: center; gap: 16px;
+  padding: 24px 16px; width: min(440px, 100%); margin: 0 auto;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; }
+.logo {
+  width: 40px; height: 40px; border-radius: 12px; background: var(--red); color: #fff;
+  display: grid; place-items: center; font-family: var(--num); font-weight: 800;
+}
+.card { background: var(--card); border: 1px solid var(--line); border-top: 6px solid var(--red); border-radius: 18px; padding: 22px; display: grid; gap: 14px; }
+.card h1 { font-size: 28px; font-weight: 800; }
+.footer { font-size: 15px; text-align: center; }
+.legal { text-align: center; font-size: 13px; color: var(--mut); margin: 0; }

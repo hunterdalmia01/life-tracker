@@ -1,0 +1,22 @@
+.bar {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 14px;
+}
+@media (max-width: 639px) { .bar { top: 58px; } }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+.tabs button { flex: none; min-height: 40px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card); padding: 0 14px; font-weight: 600; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.row { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--lane); }
+.rowhead { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.cols { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.order { display: flex; gap: 4px; }
+.days { display: flex; gap: 4px; flex-wrap: wrap; }
+.dayBtn { min-width: 40px; min-height: 36px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); font-size: 13px; font-weight: 700; text-transform: capitalize; }
+.dayBtn[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.grid { border-collapse: collapse; font-size: 14px; }
+.grid th, .grid td { border-bottom: 1px solid var(--line); padding: 4px; text-align: left; white-space: nowrap; }
+.grid th { position: sticky; top: 0; background: var(--card); font-size: 12px; color: var(--mut); }
+.grid input { width: 84px; min-height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); padding: 0 6px; }
+.grid input.wide { width: 240px; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--red); }

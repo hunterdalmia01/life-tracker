@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.local
+.env.*.local
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.db
+.venv/
+# node
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
