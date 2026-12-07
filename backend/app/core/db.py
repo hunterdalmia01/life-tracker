@@ -4,15 +4,21 @@ import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, Index, Integer, String, Uuid
+from sqlalchemy import JSON, BigInteger, Date, DateTime, Enum, ForeignKey, Index, Integer, String, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.pool import NullPool
 
 from app.core.settings import get_settings
 
 JsonType = JSON().with_variant(JSONB(), "postgresql")
 BigIntId = BigInteger().with_variant(Integer(), "sqlite")
+# Matches the Postgres enum public.app_role, so inserts are cast correctly (plain text elsewhere).
+RoleType = Enum(
+    "user", "super_admin", name="app_role", create_constraint=False, native_enum=True, validate_strings=True
+)
 
 
 def utcnow() -> datetime:
@@ -28,7 +34,7 @@ class Profile(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     email: Mapped[str | None] = mapped_column(String(320))
     display_name: Mapped[str] = mapped_column(String(80), default="")
-    role: Mapped[str] = mapped_column(String(20), default="user")
+    role: Mapped[str] = mapped_column(RoleType, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -85,15 +91,22 @@ def get_engine() -> AsyncEngine:
     global _engine, _sessionmaker
     if _engine is None:
         s = get_settings()
+        url = make_url(s.database_url)
         kwargs: dict = {"pool_pre_ping": True}
-        if s.database_url.startswith("postgresql"):
-            # Supabase's transaction pooler doesn't support prepared statements.
-            kwargs.update(
-                pool_size=s.db_pool_size,
-                max_overflow=s.db_pool_size,
-                connect_args={"statement_cache_size": 0, "server_settings": {"application_name": "life-tracker-api"}},
-            )
-        _engine = create_async_engine(s.database_url, **kwargs)
+        if url.drivername.startswith("postgresql"):
+            # Supabase's transaction pooler (port 6543) hands each transaction to a different
+            # server connection, so named prepared statements must be unique and never cached.
+            # The pooler already pools connections, so the app keeps none of its own (NullPool).
+            url = url.update_query_dict({"prepared_statement_cache_size": "0"})
+            kwargs = {
+                "poolclass": NullPool,
+                "connect_args": {
+                    "statement_cache_size": 0,
+                    "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4().hex}__",
+                    "timeout": 10,
+                },
+            }
+        _engine = create_async_engine(url, **kwargs)
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
 
