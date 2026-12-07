@@ -30,12 +30,17 @@ export default function CustomizePage() {
 }
 
 function CustomizeEditor({ msg, setMsg }: { msg: Msg; setMsg: (m: Msg) => void }) {
-  const { config, saveConfig, resetConfig, acting, viewing } = useApp();
+  const { config, saveConfig, resetConfig, acting, viewing, setLeaveGuard } = useApp();
   const [draft, setDraft] = useState<AppConfig>(() => structuredClone(config));
   const [tab, setTab] = useState<Tab>("menu");
   const [busy, setBusy] = useState(false);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(config), [draft, config]);
+
+  useEffect(() => {
+    setLeaveGuard(() => !dirty || window.confirm("You have unsaved settings. Leave without saving?"));
+    return () => setLeaveGuard(null);
+  }, [dirty, setLeaveGuard]);
 
   useEffect(() => {
     if (!dirty) return;

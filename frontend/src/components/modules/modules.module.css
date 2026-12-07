@@ -35,3 +35,12 @@
 .plan .done { font-size: 13px; font-weight: 700; color: var(--ok); }
 .group { margin-top: 12px; }
 .group h4 { display: flex; justify-content: space-between; color: var(--mut); font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+
+.savebar {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  margin: 0 0 14px; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line);
+  box-shadow: 0 6px 18px #0000001a;
+}
+.savebar[data-dirty] { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
+.savestate { font-weight: 600; font-size: 15px; }
+@media (max-width: 639px) { .savebar { top: 58px; } }

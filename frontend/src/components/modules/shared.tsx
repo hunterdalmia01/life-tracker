@@ -102,6 +102,37 @@ export function FieldInput({
   }
 }
 
+/** Sticky bar with Save / Discard. Stays visible below the mobile top bar while scrolling. */
+export function SaveBar({
+  dirty,
+  saving,
+  message,
+  error,
+  onSave,
+  onDiscard,
+}: {
+  dirty: boolean;
+  saving: boolean;
+  message?: string;
+  error?: string;
+  onSave: () => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <div className={s.savebar} data-dirty={dirty || undefined} role="region" aria-label="Save changes">
+      <span className={s.savestate} aria-live="polite">
+        {error ? <span className="error">{error}</span> : saving ? "Saving…" : dirty ? "You have unsaved changes" : message || "All changes saved"}
+      </span>
+      <div className="row">
+        <button type="button" className="btn small" onClick={onDiscard} disabled={!dirty || saving}>Discard</button>
+        <button type="button" className="btn primary" onClick={onSave} disabled={!dirty || saving}>
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Bar({ pct, good }: { pct: number; good?: boolean }) {
   return (
     <div className={"bar" + (good ? " good" : "")} role="img" aria-label={`${Math.round(pct)} percent`}>

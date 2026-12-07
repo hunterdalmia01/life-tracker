@@ -20,7 +20,7 @@ export function visibleNav(nav: NavItem[], isAdmin: boolean): NavItem[] {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { config, me, viewing, acting, openAccount } = useApp();
+  const { config, me, viewing, acting, openAccount, confirmLeave } = useApp();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false); // mobile drawer
@@ -40,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [open]);
 
   async function signOut() {
+    if (!confirmLeave()) return;
     await openAccount(null).catch(() => undefined);
     await supabaseBrowser().auth.signOut();
     router.replace("/login");
@@ -53,7 +54,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const active = path === href;
         return (
           <li key={n.key}>
-            <Link href={href} className={s.link} aria-current={active ? "page" : undefined} title={n.label} onClick={() => setOpen(false)}>
+            <Link href={href} className={s.link} aria-current={active ? "page" : undefined} title={n.label}
+              onClick={(e) => {
+                if (href !== path && !confirmLeave()) return e.preventDefault();
+                setOpen(false);
+              }}>
               <Icon name={n.icon} />
               <span className={s.text}>{n.label}</span>
             </Link>

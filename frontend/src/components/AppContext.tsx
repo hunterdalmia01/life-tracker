@@ -17,9 +17,20 @@ interface Ctx {
   resetConfig: () => Promise<void>;
   reload: () => Promise<void>;
   openAccount: (userId: string | null) => Promise<void>;
+  /** A screen with unsaved changes registers a check here; navigation asks it first. */
+  setLeaveGuard: (fn: (() => boolean) | null) => void;
+  /** True if it's OK to leave the current screen (no unsaved changes, or the user agreed). */
+  confirmLeave: () => boolean;
 }
 
 const AppCtx = createContext<Ctx | null>(null);
+
+// The current screen's "unsaved changes?" check. One app shell per page, so module scope is enough.
+let leaveGuard: (() => boolean) | null = null;
+const confirmLeave = () => (leaveGuard ? leaveGuard() : true);
+const setLeaveGuard = (fn: (() => boolean) | null) => {
+  leaveGuard = fn;
+};
 
 type Loaded = { me: Profile; viewing: Profile; acting: boolean; config: AppConfig; version: number };
 
@@ -73,7 +84,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return {
       ...state,
       date,
+      setLeaveGuard,
+      confirmLeave,
       setDate: (d: string) => {
+        if (d === date || !confirmLeave()) return;
         const p = state.config.schedule.period;
         setDateRaw(clampDate(d, p.start, p.end));
       },
@@ -90,6 +104,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       reload: load,
       openAccount: async (userId: string | null) => {
+        if (!confirmLeave()) return;
         storeActAs(userId && userId !== state.me.id ? userId : null);
         setState(null);
         await load();

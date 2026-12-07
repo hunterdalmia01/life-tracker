@@ -5,29 +5,34 @@ import { useApp } from "@/components/AppContext";
 import { api, errorText } from "@/lib/api";
 import { fmtNum, prettyDate, weekdayKey } from "@/lib/format";
 import type { Analytics, DayPlan, FieldDef, ModuleDef } from "@/lib/types";
-import { Bar, DateBar, FieldInput } from "./shared";
+import { Bar, DateBar, FieldInput, SaveBar } from "./shared";
 import s from "./modules.module.css";
 
 type Data = Record<string, unknown>;
 
 export function ChecklistModule({ mod }: { mod: ModuleDef }) {
-  const { config, date } = useApp();
+  const { config, date, setLeaveGuard } = useApp();
   const period = config.schedule.period;
   const [plan, setPlan] = useState<DayPlan | null>(null);
-  const [data, setData] = useState<Data>({});
+  const [data, setData] = useState<Data>({}); // what's on screen
+  const [saved, setSaved] = useState<Data>({}); // what's in the database
   const [stats, setStats] = useState<Analytics | null>(null);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef<Data>({});
-  const loadedFor = useRef<string>("");
+  const [saveError, setSaveError] = useState("");
+  const [loadedDate, setLoadedDate] = useState("");
+  const dirty = loadedDate === date && JSON.stringify(data) !== JSON.stringify(saved);
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
 
   const [statsTick, setStatsTick] = useState(0);
   const loadStats = useCallback(() => setStatsTick((t) => t + 1), []);
 
   useEffect(() => {
     let alive = true;
-    loadedFor.current = "";
     Promise.all([
       api<DayPlan>(`/api/v1/plan/${date}`),
       api<{ data: Data }>(`/api/v1/modules/${mod.key}/days/${date}`),
@@ -35,9 +40,11 @@ export function ChecklistModule({ mod }: { mod: ModuleDef }) {
       .then(([p, d]) => {
         if (!alive) return;
         setPlan(p);
+        setLoadedDate(date);
         setData(d.data);
-        latest.current = d.data;
-        loadedFor.current = date;
+        setSaved(d.data);
+        setMessage("");
+        setSaveError("");
         setError("");
       })
       .catch((e) => alive && setError(errorText(e)));
@@ -56,34 +63,61 @@ export function ChecklistModule({ mod }: { mod: ModuleDef }) {
     };
   }, [mod.key, period.start, period.end, statsTick]);
 
-  const save = useCallback(
-    (next: Data) => {
-      latest.current = next;
-      setData(next);
-      setStatus("saving");
-      if (timer.current) clearTimeout(timer.current);
-      const forDate = date;
-      timer.current = setTimeout(async () => {
-        if (loadedFor.current !== forDate) return;
-        try {
-          await api(`/api/v1/modules/${mod.key}/days/${forDate}`, { method: "PUT", body: { data: latest.current } });
-          setStatus("saved");
-          loadStats();
-        } catch (e) {
-          setStatus("error");
-          setError(errorText(e));
-        }
-      }, 600);
-    },
-    [date, mod.key, loadStats],
-  );
+  // One API call, only when you press Save (or Ctrl/Cmd+S).
+  const save = useCallback(async () => {
+    if (!dirtyRef.current || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const r = await api<{ data: Data }>(`/api/v1/modules/${mod.key}/days/${date}`, { method: "PUT", body: { data } });
+      setSaved(r.data);
+      setData(r.data);
+      setMessage(`Saved ${prettyDate(date)} ✓`);
+      loadStats();
+    } catch (e) {
+      setSaveError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  }, [data, date, mod.key, loadStats, saving]);
 
-  const set = (k: string, v: unknown) => {
-    const next = { ...latest.current };
-    if (v === null || v === "" || v === undefined) delete next[k];
-    else next[k] = v;
-    save(next);
+  const discard = () => {
+    setData(saved);
+    setSaveError("");
   };
+
+  // Local change only; nothing is sent until Save.
+  const set = (k: string, v: unknown) => {
+    setMessage("");
+    setData((cur) => {
+      const next = { ...cur };
+      if (v === null || v === "" || v === undefined) delete next[k];
+      else next[k] = v;
+      return next;
+    });
+  };
+
+  // Warn before leaving this screen, changing day or closing the tab with unsaved changes.
+  useEffect(() => {
+    setLeaveGuard(() => !dirtyRef.current || window.confirm(`You have unsaved changes for ${prettyDate(date)}. Leave without saving?`));
+    return () => setLeaveGuard(null);
+  }, [date, setLeaveGuard]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [save]);
 
   const wd = weekdayKey(date);
   const visible = (f: FieldDef) => {
@@ -106,6 +140,7 @@ export function ChecklistModule({ mod }: { mod: ModuleDef }) {
         {mod.description ? <p className="note">{mod.description}</p> : null}
       </header>
       <DateBar />
+      <SaveBar dirty={dirty} saving={saving} message={message} error={saveError} onSave={save} onDiscard={discard} />
       <div className="grid2">
         <section className={"card stack " + s.bib} aria-labelledby="day-title">
           <div className="spread">
@@ -116,9 +151,6 @@ export function ChecklistModule({ mod }: { mod: ModuleDef }) {
               </h2>
               <div className="row">{dayLabels.map((l) => <span key={l} className="chip red">{l}</span>)}</div>
             </div>
-            <span className="note" aria-live="polite">
-              {status === "saving" ? "Saving…" : status === "saved" ? "Saved ✓" : status === "error" ? "Not saved" : ""}
-            </span>
           </div>
           {error ? <p className="error" role="alert">{error}</p> : null}
 
